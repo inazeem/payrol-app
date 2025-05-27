@@ -100,10 +100,14 @@ class PayrollController extends Controller
                                     ->first();
 
             if ($existingPayroll) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Payroll already exists for this employee and period'
-                ], 400);
+                if ($request->is('api/*') || $request->expectsJson()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Payroll already exists for this employee and period'
+                    ], 400);
+                }
+
+                return back()->withErrors(['error' => 'Payroll already exists for this employee and period']);
             }
 
             $payroll = $this->payrollService->calculatePayroll(
@@ -115,17 +119,27 @@ class PayrollController extends Controller
             $payroll->is_processed = true;
             $payroll->save();
 
-            return response()->json([
-                'success' => true,
-                'payroll' => $payroll->load('employee'),
-                'message' => 'Payroll created successfully'
-            ], 201);
+            // Check if this is an API request
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'payroll' => $payroll->load('employee'),
+                    'message' => 'Payroll created successfully'
+                ], 201);
+            }
+
+            // For Inertia requests, redirect with success message
+            return redirect()->route('payrolls.index')->with('success', 'Payroll created successfully');
 
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error creating payroll: ' . $e->getMessage()
-            ], 400);
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error creating payroll: ' . $e->getMessage()
+                ], 400);
+            }
+
+            return back()->withErrors(['error' => 'Error creating payroll: ' . $e->getMessage()]);
         }
     }
 

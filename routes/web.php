@@ -1,22 +1,112 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\HmrcController;
+use App\Http\Controllers\DashboardController;
+use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
-    return view('welcome');
+    return Inertia::render('Welcome', [
+        'canLogin' => Route::has('login'),
+        'canRegister' => Route::has('register'),
+        'laravelVersion' => Application::VERSION,
+        'phpVersion' => PHP_VERSION,
+    ]);
+});
+
+// Payroll System Routes (Protected)
+Route::middleware(['auth', 'verified'])->group(function () {
+    // Dashboard
+    Route::get('/dashboard', function () {
+        return Inertia::render('Dashboard');
+    })->name('dashboard');
+    
+    // Payroll Dashboard
+    Route::get('/payroll', function () {
+        return Inertia::render('Payroll/Dashboard');
+    })->name('payroll.dashboard');
+    
+    // Employee Routes - Views
+    Route::get('/employees', function () {
+        return Inertia::render('Employees/Index');
+    })->name('employees.index');
+    
+    Route::get('/employees/create', function () {
+        return Inertia::render('Employees/Create');
+    })->name('employees.create');
+    
+    Route::get('/employees/{employee}', function ($employee) {
+        return Inertia::render('Employees/Show', ['employeeId' => $employee]);
+    })->name('employees.show');
+    
+    Route::get('/employees/{employee}/edit', function ($employee) {
+        return Inertia::render('Employees/Edit', ['employeeId' => $employee]);
+    })->name('employees.edit');
+    
+    // Employee Routes - Actions
+    Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
+    Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
+    Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
+    
+    // Payroll Routes - Views
+    Route::get('/payrolls', function () {
+        return Inertia::render('Payrolls/Index');
+    })->name('payrolls.index');
+    
+    Route::get('/payrolls/create', function () {
+        return Inertia::render('Payrolls/Create');
+    })->name('payrolls.create');
+    
+    Route::get('/payrolls/{payroll}', function ($payroll) {
+        return Inertia::render('Payrolls/Show', ['payrollId' => $payroll]);
+    })->name('payrolls.show');
+    
+    // Payroll Routes - Actions
+    Route::post('/payrolls', [PayrollController::class, 'store'])->name('payrolls.store');
+    Route::put('/payrolls/{payroll}', [PayrollController::class, 'update'])->name('payrolls.update');
+    Route::delete('/payrolls/{payroll}', [PayrollController::class, 'destroy'])->name('payrolls.destroy');
+    
+    // HMRC Routes - Views
+    Route::get('/hmrc', function () {
+        return Inertia::render('Hmrc/Index');
+    })->name('hmrc.index');
+    
+    // Profile
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
 // API Routes for Payroll System
-Route::prefix('api')->group(function () {
+Route::prefix('api')->middleware(['web', 'auth', 'verified'])->group(function () {
     
-    // Employee routes
-    Route::apiResource('employees', EmployeeController::class);
+    // Dashboard routes
+    Route::get('dashboard/stats', [DashboardController::class, 'getStats']);
+    Route::get('dashboard/payroll-summary', [DashboardController::class, 'getPayrollSummary']);
+    Route::get('dashboard/employee-stats', [DashboardController::class, 'getEmployeeStats']);
+    Route::get('dashboard/hmrc-stats', [DashboardController::class, 'getHmrcStats']);
     
-    // Payroll routes
-    Route::apiResource('payrolls', PayrollController::class);
+    // Employee routes (API only - no named routes to avoid conflicts)
+    Route::get('employees', [EmployeeController::class, 'index']);
+    Route::post('employees', [EmployeeController::class, 'store']);
+    Route::get('employees/{employee}', [EmployeeController::class, 'show']);
+    Route::put('employees/{employee}', [EmployeeController::class, 'update']);
+    Route::patch('employees/{employee}', [EmployeeController::class, 'update']);
+    Route::delete('employees/{employee}', [EmployeeController::class, 'destroy']);
+    Route::post('employees/{employee}/toggle-status', [EmployeeController::class, 'toggleStatus']);
+    Route::get('employees/statistics', [EmployeeController::class, 'statistics']);
+    
+    // Payroll routes (API only - no named routes to avoid conflicts)
+    Route::get('payrolls', [PayrollController::class, 'index']);
+    Route::post('payrolls', [PayrollController::class, 'store']);
+    Route::get('payrolls/{payroll}', [PayrollController::class, 'show']);
+    Route::put('payrolls/{payroll}', [PayrollController::class, 'update']);
+    Route::patch('payrolls/{payroll}', [PayrollController::class, 'update']);
+    Route::delete('payrolls/{payroll}', [PayrollController::class, 'destroy']);
     Route::post('payrolls/calculate', [PayrollController::class, 'calculate']);
     Route::post('payrolls/bulk-calculate', [PayrollController::class, 'bulkCalculate']);
     Route::get('payrolls/summary/{pay_period}', [PayrollController::class, 'summary']);
@@ -30,6 +120,7 @@ Route::prefix('api')->group(function () {
         Route::post('submit-eps', [HmrcController::class, 'submitEPS']);
         Route::get('submissions', [HmrcController::class, 'getSubmissions']);
         Route::get('submissions/{id}/status', [HmrcController::class, 'checkStatus']);
+        Route::post('submissions/{id}/retry', [HmrcController::class, 'retrySubmission']);
     });
     
     // Test route for payroll calculation
@@ -61,3 +152,5 @@ Route::prefix('api')->group(function () {
         }
     });
 });
+
+require __DIR__.'/auth.php';
