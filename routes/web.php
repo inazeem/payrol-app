@@ -153,4 +153,16 @@ Route::prefix('api')->middleware(['web', 'auth', 'verified'])->group(function ()
     });
 });
 
+// HMRC API routes
+Route::prefix('api/hmrc')->group(function () {
+    Route::get('/auth-url', [HmrcController::class, 'getAuthUrl']);
+    Route::post('/callback', [HmrcController::class, 'handleCallback']);
+    Route::post('/submit-fps', [HmrcController::class, 'submitFps']);
+    Route::post('/submit-eps', [HmrcController::class, 'submitEps']);
+    Route::get('/submissions', [HmrcController::class, 'getSubmissions']);
+    Route::get('/submissions/{id}/status', [HmrcController::class, 'checkStatus']);
+    Route::post('/submissions/{id}/retry', [HmrcController::class, 'retrySubmission']);
+    Route::get('/test-connection', [HmrcController::class, 'testConnection']);
+});
+
 require __DIR__.'/auth.php';

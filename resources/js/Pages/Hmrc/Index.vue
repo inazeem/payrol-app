@@ -4,9 +4,17 @@
     <AuthenticatedLayout>
         <template #header>
             <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                    HMRC Submissions
-                </h2>
+                <div>
+                    <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                        HMRC Submissions
+                    </h2>
+                    <div class="mt-1 flex items-center space-x-2">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                            🧪 Sandbox Mode
+                        </span>
+                        <span class="text-sm text-gray-500">Testing environment - no real submissions</span>
+                    </div>
+                </div>
                 <div class="flex space-x-3">
                     <button 
                         @click="showSubmitModal = true"
@@ -26,6 +34,28 @@
 
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+                <!-- Sandbox Notice -->
+                <div class="bg-yellow-50 border border-yellow-200 rounded-md p-4">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                        <div class="ml-3">
+                            <h3 class="text-sm font-medium text-yellow-800">
+                                Sandbox Environment
+                            </h3>
+                            <div class="mt-2 text-sm text-yellow-700">
+                                <p>
+                                    This is a testing environment that simulates HMRC API responses. 
+                                    No real submissions are made to HMRC. All data and responses are simulated for development and testing purposes.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Summary Cards -->
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
                     <div class="bg-white overflow-hidden shadow rounded-lg">
@@ -494,7 +524,10 @@ const submitToHmrc = async () => {
         
         if (response.ok) {
             const data = await response.json()
-            alert(`${submitForm.value.type} submitted successfully!`)
+            const statusIcon = data.submission.status === 'accepted' ? '✅' : 
+                             data.submission.status === 'submitted' ? '⏳' : '❌'
+            
+            alert(`${statusIcon} ${submitForm.value.type} submitted successfully!\n\n🧪 Sandbox Mode\nStatus: ${data.submission.status}\nCorrelation ID: ${data.submission.correlation_id}`)
             showSubmitModal.value = false
             submitForm.value = {
                 type: '',
@@ -504,11 +537,11 @@ const submitToHmrc = async () => {
             loadSubmissions() // Reload the list
         } else {
             const error = await response.json()
-            alert(`Error: ${error.message}`)
+            alert(`❌ Error: ${error.message}`)
         }
     } catch (error) {
         console.error('Error submitting to HMRC:', error)
-        alert('Error submitting to HMRC')
+        alert('❌ Error submitting to HMRC')
     } finally {
         submitting.value = false
     }
@@ -528,19 +561,23 @@ const checkStatus = async (submissionId) => {
         
         if (response.ok) {
             const data = await response.json()
-            alert(`Status: ${data.submission.status}`)
+            const statusIcon = data.submission.status === 'accepted' ? '✅' : 
+                             data.submission.status === 'processing' ? '⚙️' : 
+                             data.submission.status === 'submitted' ? '⏳' : '❌'
+            
+            alert(`${statusIcon} Status Update\n\n🧪 Sandbox Mode\nStatus: ${data.submission.status}\nMessage: ${data.status_response.message}`)
             loadSubmissions() // Reload to get updated status
         } else {
-            alert('Error checking status')
+            alert('❌ Error checking status')
         }
     } catch (error) {
         console.error('Error checking status:', error)
-        alert('Error checking status')
+        alert('❌ Error checking status')
     }
 }
 
 const retrySubmission = async (submissionId) => {
-    if (!confirm('Are you sure you want to retry this submission?')) {
+    if (!confirm('🧪 Sandbox Mode\n\nAre you sure you want to retry this submission?\n\nThis will simulate a new submission attempt.')) {
         return
     }
     
@@ -556,21 +593,25 @@ const retrySubmission = async (submissionId) => {
         })
         
         if (response.ok) {
-            alert('Submission retry initiated')
+            const data = await response.json()
+            const statusIcon = data.submission.status === 'accepted' ? '✅' : 
+                             data.submission.status === 'submitted' ? '⏳' : '❌'
+            
+            alert(`${statusIcon} Submission retry initiated\n\n🧪 Sandbox Mode\nNew Status: ${data.submission.status}`)
             loadSubmissions() // Reload the list
         } else {
             const error = await response.json()
-            alert(`Error: ${error.message}`)
+            alert(`❌ Error: ${error.message}`)
         }
     } catch (error) {
         console.error('Error retrying submission:', error)
-        alert('Error retrying submission')
+        alert('❌ Error retrying submission')
     }
 }
 
 const checkHmrcConnection = async () => {
     try {
-        const response = await fetch('/api/hmrc/auth-url', {
+        const response = await fetch('/api/hmrc/test-connection', {
             method: 'GET',
             credentials: 'same-origin',
             headers: {
@@ -581,13 +622,18 @@ const checkHmrcConnection = async () => {
         })
         
         if (response.ok) {
-            alert('HMRC connection test successful!')
+            const data = await response.json()
+            if (data.success) {
+                alert(`✅ ${data.message}\n\n🧪 Sandbox Environment\nAPI Version: ${data.data.api_version}\nRate Limit: ${data.data.rate_limit?.remaining} requests remaining`)
+            } else {
+                alert(`❌ ${data.message}`)
+            }
         } else {
-            alert('HMRC connection test failed')
+            alert('❌ HMRC connection test failed')
         }
     } catch (error) {
         console.error('Error testing connection:', error)
-        alert('Error testing HMRC connection')
+        alert('❌ Error testing HMRC connection')
     }
 }
 

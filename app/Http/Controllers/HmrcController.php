@@ -6,352 +6,486 @@ use Illuminate\Http\Request;
 use App\Models\HmrcSubmission;
 use App\Models\Payroll;
 use Carbon\Carbon;
+use App\Services\HmrcSandboxService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class HmrcController extends Controller
 {
-    /**
-     * Get HMRC authentication URL
-     */
-    public function getAuthUrl()
+    protected $sandboxService;
+    
+    public function __construct(HmrcSandboxService $sandboxService)
     {
-        // This would typically generate an OAuth URL for HMRC
-        // For now, return a placeholder
-        return response()->json([
-            'success' => true,
-            'auth_url' => 'https://test-api.service.hmrc.gov.uk/oauth/authorize',
-            'message' => 'HMRC authentication URL generated'
-        ]);
+        $this->sandboxService = $sandboxService;
     }
 
     /**
-     * Handle HMRC OAuth callback
+     * Get HMRC authorization URL
      */
-    public function handleCallback(Request $request)
+    public function getAuthUrl(): JsonResponse
     {
-        $request->validate([
+        try {
+            $authUrl = $this->sandboxService->getAuthorizationUrl();
+            
+            return response()->json([
+                'success' => true,
+                'auth_url' => $authUrl,
+                'sandbox_mode' => $this->sandboxService->isSandboxMode()
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Error getting HMRC auth URL: ' . $e->getMessage());
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to get authorization URL'
+            ], 500);
+        }
+    }
+
+    /**
+     * Handle OAuth callback
+     */
+    public function handleCallback(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
             'code' => 'required|string',
             'state' => 'required|string'
         ]);
 
-        // This would typically exchange the code for an access token
-        // For now, return a success response
-        return response()->json([
-            'success' => true,
-            'message' => 'HMRC authentication successful'
-        ]);
-    }
-
-    /**
-     * Submit Full Payment Submission (FPS) to HMRC
-     */
-    public function submitFPS(Request $request)
-    {
-        $request->validate([
-            'pay_period' => 'nullable|string',
-            'payroll_ids' => 'nullable|array',
-            'payroll_ids.*' => 'exists:payrolls,id'
-        ]);
-
-        try {
-            // Get payrolls to submit
-            if ($request->has('payroll_ids')) {
-                $payrolls = Payroll::whereIn('id', $request->payroll_ids)
-                                  ->where('is_processed', true)
-                                  ->where('is_submitted_to_hmrc', false)
-                                  ->with('employee')
-                                  ->get();
-            } else {
-                $payPeriod = $request->pay_period ?? Carbon::now()->format('Y-m');
-                $payrolls = Payroll::where('pay_period', 'like', $payPeriod . '%')
-                                  ->where('is_processed', true)
-                                  ->where('is_submitted_to_hmrc', false)
-                                  ->with('employee')
-                                  ->get();
-            }
-
-            if ($payrolls->isEmpty()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No eligible payrolls found for FPS submission'
-                ], 400);
-            }
-
-            // Create submission record
-            $submission = HmrcSubmission::create([
-                'submission_type' => 'FPS',
-                'tax_year' => $this->getCurrentTaxYear(),
-                'pay_period' => $request->pay_period ?? Carbon::now()->format('Y-m'),
-                'employee_ids' => $payrolls->pluck('employee_id')->toArray(),
-                'submission_data' => $this->prepareFPSData($payrolls),
-                'correlation_id' => 'FPS-' . uniqid(),
-                'status' => 'pending',
-                'submitted_at' => now(),
-                'retry_count' => 0
-            ]);
-
-            // Simulate HMRC submission (in real implementation, this would call HMRC API)
-            $this->simulateHmrcSubmission($submission);
-
-            // Mark payrolls as submitted
-            $payrolls->each(function($payroll) {
-                $payroll->update([
-                    'is_submitted_to_hmrc' => true,
-                    'submitted_at' => now()
-                ]);
-            });
-
-            return response()->json([
-                'success' => true,
-                'submission' => $submission,
-                'payrolls_count' => $payrolls->count(),
-                'message' => 'FPS submitted successfully'
-            ]);
-
-        } catch (\Exception $e) {
+        if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error submitting FPS: ' . $e->getMessage()
+                'message' => 'Invalid callback parameters',
+                'errors' => $validator->errors()
             ], 400);
+        }
+
+        try {
+            $tokenData = $this->sandboxService->exchangeCodeForToken($request->code);
+            
+            // In a real implementation, you would store these tokens securely
+            Log::info('HMRC OAuth tokens received', ['sandbox' => true]);
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Successfully authenticated with HMRC',
+                'sandbox_mode' => true
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Error handling HMRC callback: ' . $e->getMessage());
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to complete authentication'
+            ], 500);
         }
     }
 
     /**
-     * Submit Employer Payment Summary (EPS) to HMRC
+     * Submit FPS (Full Payment Submission)
      */
-    public function submitEPS(Request $request)
+    public function submitFps(Request $request): JsonResponse
     {
-        $request->validate([
-            'pay_period' => 'required|string',
-            'no_payment_for_period' => 'boolean'
+        $validator = Validator::make($request->all(), [
+            'pay_period' => 'required|string|regex:/^\d{4}-\d{2}$/',
+            'employee_ids' => 'array',
+            'employee_ids.*' => 'exists:employees,id'
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()
+            ], 400);
+        }
 
         try {
             $payPeriod = $request->pay_period;
+            $employeeIds = $request->employee_ids ?? [];
             
-            // Get payroll summary for the period
-            $payrolls = Payroll::where('pay_period', 'like', $payPeriod . '%')
-                              ->where('is_processed', true)
-                              ->get();
-
-            // Create EPS submission
+            // Get payroll data for the period
+            $payrollData = $this->getPayrollDataForPeriod($payPeriod, $employeeIds);
+            
+            if (empty($payrollData['employees'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No payroll data found for the specified period'
+                ], 400);
+            }
+            
+            // Submit to HMRC sandbox
+            $response = $this->sandboxService->submitFps($payrollData);
+            
+            // Create submission record
             $submission = HmrcSubmission::create([
-                'submission_type' => 'EPS',
-                'tax_year' => $this->getCurrentTaxYear(),
+                'submission_type' => 'FPS',
+                'tax_year' => $this->getTaxYearFromPeriod($payPeriod),
                 'pay_period' => $payPeriod,
-                'employee_ids' => [],
-                'submission_data' => $this->prepareEPSData($payrolls, $request->no_payment_for_period ?? false),
-                'correlation_id' => 'EPS-' . uniqid(),
-                'status' => 'pending',
+                'employee_ids' => $employeeIds,
+                'status' => $response['status'],
+                'correlation_id' => $response['correlation_id'] ?? null,
+                'submission_data' => $payrollData,
+                'response_data' => $response,
                 'submitted_at' => now(),
-                'retry_count' => 0
+                'error_message' => $response['message'] ?? null
             ]);
-
-            // Simulate HMRC submission
-            $this->simulateHmrcSubmission($submission);
-
+            
             return response()->json([
                 'success' => true,
+                'message' => 'FPS submitted successfully',
                 'submission' => $submission,
-                'message' => 'EPS submitted successfully'
+                'sandbox_mode' => true
             ]);
-
+            
         } catch (\Exception $e) {
+            Log::error('Error submitting FPS: ' . $e->getMessage());
+            
             return response()->json([
                 'success' => false,
-                'message' => 'Error submitting EPS: ' . $e->getMessage()
-            ], 400);
+                'message' => 'Failed to submit FPS: ' . $e->getMessage()
+            ], 500);
         }
     }
 
     /**
-     * Get all HMRC submissions
+     * Submit EPS (Employer Payment Summary)
      */
-    public function getSubmissions(Request $request)
+    public function submitEps(Request $request): JsonResponse
     {
-        $query = HmrcSubmission::query();
-
-        // Filter by type
-        if ($request->has('type')) {
-            $query->where('submission_type', $request->type);
-        }
-
-        // Filter by status
-        if ($request->has('status')) {
-            $query->where('status', $request->status);
-        }
-
-        // Filter by tax year
-        if ($request->has('tax_year')) {
-            $query->where('tax_year', $request->tax_year);
-        }
-
-        $submissions = $query->orderBy('submitted_at', 'desc')->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $submissions
+        $validator = Validator::make($request->all(), [
+            'pay_period' => 'required|string|regex:/^\d{4}-\d{2}$/',
+            'no_payment_for_period' => 'boolean'
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()
+            ], 400);
+        }
+
+        try {
+            $payPeriod = $request->pay_period;
+            $noPayment = $request->boolean('no_payment_for_period', false);
+            
+            // Prepare EPS data
+            $epsData = [
+                'employer' => [
+                    'paye_reference' => '123/AB12345',
+                    'accounts_office_reference' => '123PA00012345'
+                ],
+                'pay_period' => $payPeriod,
+                'tax_year' => $this->getTaxYearFromPeriod($payPeriod),
+                'no_payment_for_period' => $noPayment
+            ];
+            
+            if (!$noPayment) {
+                // Get summary data for the period
+                $epsData['summary'] = $this->getEpsSummaryData($payPeriod);
+            }
+            
+            // Submit to HMRC sandbox
+            $response = $this->sandboxService->submitEps($epsData);
+            
+            // Create submission record
+            $submission = HmrcSubmission::create([
+                'submission_type' => 'EPS',
+                'tax_year' => $this->getTaxYearFromPeriod($payPeriod),
+                'pay_period' => $payPeriod,
+                'employee_ids' => [],
+                'status' => $response['status'],
+                'correlation_id' => $response['correlation_id'] ?? null,
+                'submission_data' => $epsData,
+                'response_data' => $response,
+                'submitted_at' => now(),
+                'error_message' => $response['message'] ?? null
+            ]);
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'EPS submitted successfully',
+                'submission' => $submission,
+                'sandbox_mode' => true
+            ]);
+            
+        } catch (\Exception $e) {
+            Log::error('Error submitting EPS: ' . $e->getMessage());
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to submit EPS: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Get all submissions with filtering
+     */
+    public function getSubmissions(Request $request): JsonResponse
+    {
+        try {
+            $query = HmrcSubmission::query();
+            
+            // Apply filters
+            if ($request->has('type') && $request->type) {
+                $query->where('submission_type', $request->type);
+            }
+            
+            if ($request->has('status') && $request->status) {
+                $query->where('status', $request->status);
+            }
+            
+            if ($request->has('tax_year') && $request->tax_year) {
+                $query->where('tax_year', $request->tax_year);
+            }
+            
+            $submissions = $query->orderBy('submitted_at', 'desc')->get();
+            
+            return response()->json([
+                'success' => true,
+                'data' => $submissions,
+                'sandbox_mode' => true
+            ]);
+            
+        } catch (\Exception $e) {
+            Log::error('Error getting submissions: ' . $e->getMessage());
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to get submissions'
+            ], 500);
+        }
     }
 
     /**
      * Check submission status
      */
-    public function checkStatus(string $id)
+    public function checkStatus(Request $request, $submissionId): JsonResponse
     {
         try {
-            $submission = HmrcSubmission::findOrFail($id);
-
-            // In real implementation, this would check with HMRC API
-            // For now, simulate status check
-            if ($submission->status === 'pending' && $submission->submitted_at->diffInMinutes(now()) > 5) {
-                $submission->update([
-                    'status' => 'accepted',
-                    'acknowledged_at' => now()
-                ]);
+            $submission = HmrcSubmission::findOrFail($submissionId);
+            
+            if (!$submission->correlation_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No correlation ID found for this submission'
+                ], 400);
             }
-
+            
+            // Check status with HMRC sandbox
+            $statusResponse = $this->sandboxService->checkSubmissionStatus($submission->correlation_id);
+            
+            // Update submission status
+            $submission->update([
+                'status' => $statusResponse['status'],
+                'response_data' => array_merge($submission->response_data ?? [], $statusResponse)
+            ]);
+            
             return response()->json([
                 'success' => true,
-                'submission' => $submission
+                'submission' => $submission,
+                'status_response' => $statusResponse,
+                'sandbox_mode' => true
             ]);
-
+            
         } catch (\Exception $e) {
+            Log::error('Error checking submission status: ' . $e->getMessage());
+            
             return response()->json([
                 'success' => false,
-                'message' => 'Submission not found'
-            ], 404);
+                'message' => 'Failed to check submission status'
+            ], 500);
         }
     }
 
     /**
      * Retry failed submission
      */
-    public function retrySubmission(string $id)
+    public function retrySubmission(Request $request, $submissionId): JsonResponse
     {
         try {
-            $submission = HmrcSubmission::findOrFail($id);
-
+            $submission = HmrcSubmission::findOrFail($submissionId);
+            
             if ($submission->status !== 'failed') {
                 return response()->json([
                     'success' => false,
                     'message' => 'Only failed submissions can be retried'
                 ], 400);
             }
-
+            
             if ($submission->retry_count >= 3) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Maximum retry attempts reached'
                 ], 400);
             }
-
+            
+            // Retry submission based on type
+            if ($submission->submission_type === 'FPS') {
+                $response = $this->sandboxService->submitFps($submission->submission_data);
+            } else {
+                $response = $this->sandboxService->submitEps($submission->submission_data);
+            }
+            
+            // Update submission
             $submission->update([
-                'status' => 'pending',
+                'status' => $response['status'],
+                'correlation_id' => $response['correlation_id'] ?? $submission->correlation_id,
+                'response_data' => $response,
                 'retry_count' => $submission->retry_count + 1,
-                'submitted_at' => now()
+                'error_message' => $response['message'] ?? null
             ]);
-
-            // Simulate retry
-            $this->simulateHmrcSubmission($submission);
-
+            
             return response()->json([
                 'success' => true,
+                'message' => 'Submission retry initiated',
                 'submission' => $submission,
-                'message' => 'Submission retry initiated'
+                'sandbox_mode' => true
             ]);
-
+            
         } catch (\Exception $e) {
+            Log::error('Error retrying submission: ' . $e->getMessage());
+            
             return response()->json([
                 'success' => false,
-                'message' => 'Error retrying submission: ' . $e->getMessage()
-            ], 400);
+                'message' => 'Failed to retry submission'
+            ], 500);
         }
     }
 
     /**
-     * Prepare FPS data for submission
+     * Test HMRC connection
      */
-    private function prepareFPSData($payrolls)
+    public function testConnection(): JsonResponse
     {
-        return [
-            'employer_reference' => config('app.employer_reference', 'EMP123'),
-            'tax_year' => $this->getCurrentTaxYear(),
-            'employees' => $payrolls->map(function($payroll) {
-                return [
-                    'employee_number' => $payroll->employee->employee_number,
-                    'nino' => $payroll->employee->national_insurance_number,
-                    'first_name' => $payroll->employee->first_name,
-                    'last_name' => $payroll->employee->last_name,
-                    'pay_period' => $payroll->pay_period,
-                    'pay_date' => $payroll->pay_date->format('Y-m-d'),
-                    'gross_pay' => $payroll->gross_pay,
-                    'income_tax' => $payroll->income_tax,
-                    'employee_ni' => $payroll->employee_ni,
-                    'employer_ni' => $payroll->employer_ni,
-                    'employee_pension' => $payroll->employee_pension,
-                    'employer_pension' => $payroll->employer_pension,
-                    'tax_code' => $payroll->tax_code_used
-                ];
-            })->toArray()
-        ];
-    }
-
-    /**
-     * Prepare EPS data for submission
-     */
-    private function prepareEPSData($payrolls, $noPaymentForPeriod = false)
-    {
-        if ($noPaymentForPeriod) {
-            return [
-                'employer_reference' => config('app.employer_reference', 'EMP123'),
-                'tax_year' => $this->getCurrentTaxYear(),
-                'no_payment_for_period' => true
-            ];
-        }
-
-        return [
-            'employer_reference' => config('app.employer_reference', 'EMP123'),
-            'tax_year' => $this->getCurrentTaxYear(),
-            'total_employer_ni' => $payrolls->sum('employer_ni'),
-            'total_employer_pension' => $payrolls->sum('employer_pension'),
-            'apprenticeship_levy' => $payrolls->sum('gross_pay') * 0.005, // 0.5% of gross pay
-            'total_employees' => $payrolls->count()
-        ];
-    }
-
-    /**
-     * Simulate HMRC submission (for testing purposes)
-     */
-    private function simulateHmrcSubmission($submission)
-    {
-        // Simulate random success/failure for testing
-        $success = rand(1, 10) > 2; // 80% success rate
-
-        if ($success) {
-            $submission->update([
-                'status' => 'submitted',
-                'hmrc_response' => 'Submission accepted'
+        try {
+            $result = $this->sandboxService->testConnection();
+            
+            return response()->json([
+                'success' => $result['status'] === 'success',
+                'message' => $result['message'],
+                'data' => $result,
+                'sandbox_mode' => true
             ]);
-        } else {
-            $submission->update([
-                'status' => 'failed',
-                'error_code' => 'VALIDATION_ERROR',
-                'error_message' => 'Invalid data format'
-            ]);
+            
+        } catch (\Exception $e) {
+            Log::error('Error testing HMRC connection: ' . $e->getMessage());
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Connection test failed'
+            ], 500);
         }
     }
 
     /**
-     * Get current tax year
+     * Get payroll data for a specific period
      */
-    private function getCurrentTaxYear()
+    private function getPayrollDataForPeriod(string $payPeriod, array $employeeIds = []): array
     {
-        $now = Carbon::now();
+        $query = Payroll::with('employee');
         
-        if ($now->month >= 4) {
-            return $now->year . '-' . ($now->year + 1);
+        // Use SQLite-compatible date formatting
+        if (config('database.default') === 'sqlite') {
+            $query->whereRaw("strftime('%Y-%m', pay_date) = ?", [$payPeriod]);
         } else {
-            return ($now->year - 1) . '-' . $now->year;
+            $query->whereRaw("DATE_FORMAT(pay_date, '%Y-%m') = ?", [$payPeriod]);
+        }
+            
+        if (!empty($employeeIds)) {
+            $query->whereIn('employee_id', $employeeIds);
+        }
+        
+        $payrolls = $query->get();
+        
+        if ($payrolls->isEmpty()) {
+            // Generate sample data for sandbox testing
+            return $this->sandboxService->generateSamplePayrollData($payPeriod);
+        }
+        
+        $employees = [];
+        $totals = [
+            'gross_pay' => 0,
+            'tax_deducted' => 0,
+            'ni_deducted' => 0,
+            'pension_contributions' => 0,
+            'net_pay' => 0
+        ];
+        
+        foreach ($payrolls as $payroll) {
+            $employee = [
+                'employee_id' => $payroll->employee->employee_number,
+                'nino' => $payroll->employee->national_insurance_number,
+                'first_name' => $payroll->employee->first_name,
+                'last_name' => $payroll->employee->last_name,
+                'gross_pay' => $payroll->gross_pay,
+                'tax_deducted' => $payroll->income_tax,
+                'ni_deducted' => $payroll->national_insurance,
+                'pension_contributions' => $payroll->pension_contribution ?? 0,
+                'net_pay' => $payroll->net_pay
+            ];
+            
+            $employees[] = $employee;
+            
+            $totals['gross_pay'] += $payroll->gross_pay;
+            $totals['tax_deducted'] += $payroll->income_tax;
+            $totals['ni_deducted'] += $payroll->national_insurance;
+            $totals['pension_contributions'] += $payroll->pension_contribution ?? 0;
+            $totals['net_pay'] += $payroll->net_pay;
+        }
+        
+        return [
+            'employer' => [
+                'paye_reference' => '123/AB12345',
+                'accounts_office_reference' => '123PA00012345'
+            ],
+            'pay_period' => $payPeriod,
+            'tax_year' => $this->getTaxYearFromPeriod($payPeriod),
+            'employees' => $employees,
+            'totals' => $totals
+        ];
+    }
+
+    /**
+     * Get EPS summary data for a period
+     */
+    private function getEpsSummaryData(string $payPeriod): array
+    {
+        $query = Payroll::query();
+        
+        // Use SQLite-compatible date formatting
+        if (config('database.default') === 'sqlite') {
+            $payrolls = $query->whereRaw("strftime('%Y-%m', pay_date) = ?", [$payPeriod])->get();
+        } else {
+            $payrolls = $query->whereRaw("DATE_FORMAT(pay_date, '%Y-%m') = ?", [$payPeriod])->get();
+        }
+        
+        return [
+            'total_gross_pay' => $payrolls->sum('gross_pay'),
+            'total_tax' => $payrolls->sum('income_tax'),
+            'total_ni' => $payrolls->sum('national_insurance'),
+            'total_pension' => $payrolls->sum('pension_contribution'),
+            'employee_count' => $payrolls->count()
+        ];
+    }
+
+    /**
+     * Get tax year from pay period
+     */
+    private function getTaxYearFromPeriod(string $payPeriod): string
+    {
+        $date = \DateTime::createFromFormat('Y-m', $payPeriod);
+        $year = (int) $date->format('Y');
+        $month = (int) $date->format('m');
+        
+        // UK tax year runs from April to March
+        if ($month >= 4) {
+            return $year . '-' . ($year + 1);
+        } else {
+            return ($year - 1) . '-' . $year;
         }
     }
 }

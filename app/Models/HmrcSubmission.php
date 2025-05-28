@@ -15,6 +15,7 @@ class HmrcSubmission extends Model
         'pay_period',
         'employee_ids',
         'submission_data',
+        'response_data',
         'correlation_id',
         'status',
         'hmrc_response',
@@ -28,10 +29,43 @@ class HmrcSubmission extends Model
     protected $casts = [
         'employee_ids' => 'array',
         'submission_data' => 'array',
+        'response_data' => 'array',
         'submitted_at' => 'datetime',
         'acknowledged_at' => 'datetime',
         'retry_count' => 'integer'
     ];
+
+    /**
+     * Get the employees associated with this submission
+     */
+    public function employees()
+    {
+        return $this->belongsToMany(Employee::class, 'employee_ids');
+    }
+
+    /**
+     * Scope for filtering by submission type
+     */
+    public function scopeOfType($query, $type)
+    {
+        return $query->where('submission_type', $type);
+    }
+
+    /**
+     * Scope for filtering by status
+     */
+    public function scopeWithStatus($query, $status)
+    {
+        return $query->where('status', $status);
+    }
+
+    /**
+     * Scope for filtering by tax year
+     */
+    public function scopeForTaxYear($query, $taxYear)
+    {
+        return $query->where('tax_year', $taxYear);
+    }
 
     /**
      * Scope for pending submissions
@@ -90,7 +124,7 @@ class HmrcSubmission extends Model
     }
 
     /**
-     * Check if submission is successful
+     * Check if submission is pending
      */
     public function isSuccessful(): bool
     {

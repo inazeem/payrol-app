@@ -23,6 +23,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             TaxCodeSeeder::class,
             EmployeeSeeder::class,
+            PayrollSeeder::class,
+            HmrcSubmissionSeeder::class,
         ]);
     }
 }

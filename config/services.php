@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'hmrc' => [
+        'client_id' => env('HMRC_CLIENT_ID', 'sandbox-client-id'),
+        'client_secret' => env('HMRC_CLIENT_SECRET', 'sandbox-client-secret'),
+        'redirect_uri' => env('HMRC_REDIRECT_URI', 'http://localhost:8000/api/hmrc/callback'),
+        'sandbox_mode' => env('HMRC_SANDBOX_MODE', true),
+        'base_url' => env('HMRC_BASE_URL', 'https://test-api.service.hmrc.gov.uk'),
+        'employer_reference' => env('HMRC_EMPLOYER_REFERENCE', '123/AB12345'),
+        'accounts_office_reference' => env('HMRC_ACCOUNTS_OFFICE_REFERENCE', '123PA00012345'),
+    ],
+
 ];
