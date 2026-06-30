@@ -3,138 +3,137 @@
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                    Employees
-                </h2>
-                <Link :href="route('employees.create')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm font-medium">
-                    Add Employee
-                </Link>
-            </div>
+            <PageHeader
+                title="Employees"
+                subtitle="Step 1 — Add staff with NINO, tax code, and salary before running payroll."
+            >
+                <template #actions>
+                    <Link :href="route('employees.create')" class="btn-primary">
+                        <PlusIcon class="h-4 w-4" />
+                        Add employee
+                    </Link>
+                </template>
+            </PageHeader>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+        <div class="space-y-6">
+            <WorkflowStepper :current-step="1" />
+
+            <HelpCard title="What you need for each employee" variant="info">
+                Enter a valid UK National Insurance number, tax code, date of birth, and annual salary.
+                HMRC will reject RTI submissions if the NINO format is wrong.
+            </HelpCard>
+
                 <!-- Search and Filter -->
-                <div class="bg-white shadow-sm sm:rounded-lg mb-6">
-                    <div class="p-6">
+                <div class="app-card p-5">
                         <div class="flex flex-col sm:flex-row gap-4">
                             <div class="flex-1">
                                 <input 
                                     v-model="searchTerm" 
                                     @input="debouncedSearch"
                                     type="text" 
-                                    placeholder="Search employees..." 
-                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                                    placeholder="Search by name, email or employee number…" 
+                                    class="app-input"
                                 >
                             </div>
-                            <div>
+                            <div class="sm:w-48">
                                 <select 
                                     v-model="statusFilter" 
                                     @change="filterEmployees"
-                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                                    class="app-input"
                                 >
-                                    <option value="">All Employees</option>
-                                    <option value="active">Active Only</option>
-                                    <option value="inactive">Inactive Only</option>
+                                    <option value="">All employees</option>
+                                    <option value="active">Active only</option>
+                                    <option value="inactive">Inactive only</option>
                                 </select>
                             </div>
                         </div>
-                    </div>
                 </div>
 
                 <!-- Employees Table -->
-                <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden">
-                    <div v-if="loading" class="text-center py-8">
-                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
-                        <p class="mt-2 text-sm text-gray-500">Loading employees...</p>
-                    </div>
-                    <div v-else-if="filteredEmployees.length === 0" class="text-center py-8">
-                        <UsersIcon class="mx-auto h-12 w-12 text-gray-400" />
-                        <h3 class="mt-2 text-sm font-medium text-gray-900">No employees found</h3>
-                        <p class="mt-1 text-sm text-gray-500">Get started by adding a new employee.</p>
-                        <div class="mt-6">
-                            <Link :href="route('employees.create')" class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700">
-                                <PlusIcon class="-ml-1 mr-2 h-5 w-5" />
-                                Add Employee
+                <div class="app-card overflow-hidden">
+                    <LoadingSpinner v-if="loading" message="Loading employees…" />
+                    <EmptyState
+                        v-else-if="filteredEmployees.length === 0"
+                        title="No employees yet"
+                        description="Add your first employee to start processing payroll."
+                        :icon="UsersIcon"
+                    >
+                        <template #action>
+                            <Link :href="route('employees.create')" class="btn-primary">
+                                <PlusIcon class="h-4 w-4" />
+                                Add employee
                             </Link>
-                        </div>
-                    </div>
+                        </template>
+                    </EmptyState>
                     <div v-else class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
+                        <table class="min-w-full divide-y divide-slate-100">
+                            <thead class="bg-slate-50/80">
                                 <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee Number</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Annual Salary</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Number</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Email</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Salary</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
-                                <tr v-for="employee in filteredEmployees" :key="employee.id" class="hover:bg-gray-50">
+                            <tbody class="divide-y divide-slate-100 bg-white">
+                                <tr v-for="employee in filteredEmployees" :key="employee.id" class="transition hover:bg-slate-50/50">
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="flex items-center">
                                             <div class="h-10 w-10 flex-shrink-0">
-                                                <div class="h-10 w-10 rounded-full bg-indigo-500 flex items-center justify-center">
-                                                    <span class="text-sm font-medium text-white">
+                                                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100">
+                                                    <span class="text-sm font-semibold text-brand-700">
                                                         {{ getInitials(employee.first_name, employee.last_name) }}
                                                     </span>
                                                 </div>
                                             </div>
                                             <div class="ml-4">
-                                                <div class="text-sm font-medium text-gray-900">
+                                                <div class="text-sm font-medium text-slate-900">
                                                     {{ employee.full_name || `${employee.first_name} ${employee.last_name}` }}
                                                 </div>
-                                                <div class="text-sm text-gray-500">{{ employee.title || '' }}</div>
+                                                <div class="text-sm text-slate-500">{{ employee.title || '' }}</div>
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-900">
                                         {{ employee.employee_number }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
                                         {{ employee.email }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">
                                         £{{ formatCurrency(employee.annual_salary) }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <span :class="[
-                                            'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                                            employee.is_active 
-                                                ? 'bg-green-100 text-green-800' 
-                                                : 'bg-red-100 text-red-800'
-                                        ]">
-                                            {{ employee.is_active ? 'Active' : 'Inactive' }}
-                                        </span>
+                                        <StatusBadge :status="employee.is_active ? 'active' : 'inactive'" />
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                        <div class="flex space-x-2">
+                                        <div class="flex flex-wrap gap-2">
                                             <Link 
                                                 :href="route('employees.show', employee.id)" 
-                                                class="text-indigo-600 hover:text-indigo-900"
+                                                class="text-brand-600 hover:text-brand-800"
                                             >
                                                 View
                                             </Link>
                                             <Link 
                                                 :href="route('employees.edit', employee.id)" 
-                                                class="text-green-600 hover:text-green-900"
+                                                class="text-slate-600 hover:text-slate-900"
                                             >
                                                 Edit
                                             </Link>
                                             <button 
                                                 @click="toggleEmployeeStatus(employee)"
-                                                class="text-yellow-600 hover:text-yellow-900"
+                                                class="text-amber-600 hover:text-amber-800"
                                             >
                                                 {{ employee.is_active ? 'Deactivate' : 'Activate' }}
                                             </button>
                                             <button 
                                                 @click="calculatePayroll(employee)"
-                                                class="text-blue-600 hover:text-blue-900"
+                                                class="font-medium text-emerald-600 hover:text-emerald-800"
                                             >
-                                                Calculate
+                                                Run pay →
                                             </button>
                                         </div>
                                     </td>
@@ -143,7 +142,6 @@
                         </table>
                     </div>
                 </div>
-            </div>
         </div>
     </AuthenticatedLayout>
 </template>
@@ -152,6 +150,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
+import PageHeader from '@/Components/PageHeader.vue'
+import WorkflowStepper from '@/Components/WorkflowStepper.vue'
+import HelpCard from '@/Components/HelpCard.vue'
+import StatusBadge from '@/Components/StatusBadge.vue'
+import EmptyState from '@/Components/EmptyState.vue'
+import LoadingSpinner from '@/Components/LoadingSpinner.vue'
+import { formatCurrency, getInitials } from '@/utils/format'
 import { UsersIcon, PlusIcon } from '@heroicons/vue/24/outline'
 
 const employees = ref([])
@@ -256,18 +261,6 @@ const debouncedSearch = () => {
     searchTimeout = setTimeout(() => {
         // Search is handled by computed property
     }, 300)
-}
-
-const getInitials = (firstName, lastName) => {
-    return (firstName?.charAt(0) || '') + (lastName?.charAt(0) || '')
-}
-
-const formatCurrency = (amount) => {
-    if (!amount) return '0'
-    return parseFloat(amount).toLocaleString('en-GB', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    })
 }
 
 onMounted(() => {

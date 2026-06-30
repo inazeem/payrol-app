@@ -53,7 +53,7 @@ return [
             'write:payroll-employment-information'
         ],
         'vendor_id' => env('HMRC_VENDOR_ID', 'VENDOR123'),
-        'product_name' => env('HMRC_PRODUCT_NAME', env('APP_NAME', 'Payroll App')),
+        'product_name' => env('HMRC_PRODUCT_NAME', env('APP_NAME', 'TaxSubmit Studio')),
         'product_version' => env('HMRC_PRODUCT_VERSION', '1.0'),
     ],
 

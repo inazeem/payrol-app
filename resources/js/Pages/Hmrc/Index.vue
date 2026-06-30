@@ -3,50 +3,47 @@
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex justify-between items-center">
-                <div>
-                    <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                        HMRC Submissions
-                        <span v-if="hmrcEnvironment.mode === 'local_demo'" class="ml-2 px-2 py-1 bg-yellow-100 text-yellow-800 text-sm rounded">
-                            Local demo
-                        </span>
-                        <span v-else-if="hmrcEnvironment.mode === 'hmrc_test'" class="ml-2 px-2 py-1 bg-blue-100 text-blue-800 text-sm rounded">
-                            HMRC test (ETS)
-                        </span>
-                        <span v-else class="ml-2 px-2 py-1 bg-green-100 text-green-800 text-sm rounded">
-                            HMRC live
-                        </span>
-                    </h2>
-                    <div class="mt-1 flex items-center space-x-2">
-                        <span class="text-sm text-gray-500">{{ hmrcEnvironment.description }}</span>
-                    </div>
-                </div>
-                <div class="flex space-x-3">
+            <PageHeader
+                title="HMRC Submissions"
+                :subtitle="hmrcEnvironment.description"
+            >
+                <template #actions>
+                    <span
+                        :class="[
+                            'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset',
+                            hmrcEnvironment.mode === 'local_demo'
+                                ? 'bg-amber-50 text-amber-700 ring-amber-600/20'
+                                : hmrcEnvironment.mode === 'hmrc_test'
+                                  ? 'bg-sky-50 text-sky-700 ring-sky-600/20'
+                                  : 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+                        ]"
+                    >
+                        {{ hmrcEnvironment.mode === 'local_demo' ? 'Local demo' : hmrcEnvironment.mode === 'hmrc_test' ? 'HMRC test (ETS)' : 'HMRC live' }}
+                    </span>
                     <button
                         @click="pollPendingSubmissions"
                         :disabled="pollingAll"
-                        class="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white px-4 py-2 rounded-md text-sm font-medium"
+                        class="btn-secondary"
                     >
-                        {{ pollingAll ? 'Polling...' : 'Poll Pending' }}
+                        {{ pollingAll ? 'Polling…' : 'Poll pending' }}
                     </button>
-                    <button 
-                        @click="showSubmitModal = true"
-                        class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm font-medium"
-                    >
-                        New Submission
+                    <button @click="showSubmitModal = true" class="btn-primary">
+                        New submission
                     </button>
-                    <button 
-                        @click="checkHmrcConnection"
-                        class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm font-medium"
-                    >
-                        Test Connection
-                    </button>
-                </div>
-            </div>
+                </template>
+            </PageHeader>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="space-y-6">
+            <WorkflowStepper :current-step="3" />
+
+            <HelpCard title="How RTI submission works" variant="info">
+                <ol class="list-decimal list-inside space-y-1">
+                    <li>Click <strong>New submission</strong> and choose FPS (after pay run) or EPS.</li>
+                    <li>Gateway returns an acknowledgement — this is not final acceptance.</li>
+                    <li>Wait ~10 seconds, then click <strong>Poll</strong> on the row until status is <strong>Accepted</strong>.</li>
+                </ol>
+            </HelpCard>
                 <!-- Authorization Status (for live API) -->
                 <div class="mb-6">
                     <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
@@ -457,7 +454,6 @@
                         </table>
                     </div>
                 </div>
-            </div>
         </div>
 
         <!-- New Submission Modal -->
@@ -614,6 +610,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
+import PageHeader from '@/Components/PageHeader.vue'
+import WorkflowStepper from '@/Components/WorkflowStepper.vue'
+import HelpCard from '@/Components/HelpCard.vue'
 
 const submissions = ref([])
 const loading = ref(true)

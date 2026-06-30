@@ -1,244 +1,157 @@
 <script setup>
 import { ref } from 'vue';
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import AppBrand from '@/Components/AppBrand.vue';
+import SidebarNavLink from '@/Components/SidebarNavLink.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
-import NavLink from '@/Components/NavLink.vue';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import { Link } from '@inertiajs/vue3';
+import {
+    HomeIcon,
+    Bars3Icon,
+    XMarkIcon,
+} from '@heroicons/vue/24/outline';
 
-const showingNavigationDropdown = ref(false);
+const sidebarOpen = ref(false);
+
+const closeSidebar = () => {
+    sidebarOpen.value = false;
+};
 </script>
 
 <template>
-    <div>
-        <div class="min-h-screen bg-gray-100">
-            <nav
-                class="border-b border-gray-100 bg-white"
-            >
-                <!-- Primary Navigation Menu -->
-                <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div class="flex h-16 justify-between">
-                        <div class="flex">
-                            <!-- Logo -->
-                            <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
-                                    <ApplicationLogo
-                                        class="block h-9 w-auto fill-current text-gray-800"
-                                    />
-                                </Link>
-                            </div>
+    <div class="min-h-screen bg-slate-50">
+        <!-- Mobile overlay -->
+        <div
+            v-if="sidebarOpen"
+            class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm lg:hidden"
+            @click="closeSidebar"
+        />
 
-                            <!-- Navigation Links -->
-                            <div
-                                class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex"
-                            >
-                                <NavLink
-                                    :href="route('dashboard')"
-                                    :active="route().current('dashboard')"
-                                >
-                                    Dashboard
-                                </NavLink>
-                                <NavLink
-                                    :href="route('employees.index')"
-                                    :active="route().current('employees.*')"
-                                >
-                                    1. Employees
-                                </NavLink>
-                                <NavLink
-                                    :href="route('payrolls.index')"
-                                    :active="route().current('payrolls.*')"
-                                >
-                                    2. Payrolls
-                                </NavLink>
-                                <NavLink
-                                    :href="route('hmrc.index')"
-                                    :active="route().current('hmrc.*')"
-                                >
-                                    3. HMRC
-                                </NavLink>
-                                <NavLink
-                                    :href="route('payroll.dashboard')"
-                                    :active="route().current('payroll.dashboard')"
-                                >
-                                    Payroll Overview
-                                </NavLink>
-                            </div>
-                        </div>
-
-                        <div class="hidden sm:ms-6 sm:flex sm:items-center">
-                            <!-- Settings Dropdown -->
-                            <div class="relative ms-3">
-                                <Dropdown align="right" width="48">
-                                    <template #trigger>
-                                        <span class="inline-flex rounded-md">
-                                            <button
-                                                type="button"
-                                                class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none"
-                                            >
-                                                {{ $page.props.auth.user.name }}
-
-                                                <svg
-                                                    class="-me-0.5 ms-2 h-4 w-4"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                >
-                                                    <path
-                                                        fill-rule="evenodd"
-                                                        d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                                        clip-rule="evenodd"
-                                                    />
-                                                </svg>
-                                            </button>
-                                        </span>
-                                    </template>
-
-                                    <template #content>
-                                        <DropdownLink
-                                            :href="route('profile.edit')"
-                                        >
-                                            Profile
-                                        </DropdownLink>
-                                        <DropdownLink
-                                            :href="route('logout')"
-                                            method="post"
-                                            as="button"
-                                        >
-                                            Log Out
-                                        </DropdownLink>
-                                    </template>
-                                </Dropdown>
-                            </div>
-                        </div>
-
-                        <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
-                            <button
-                                @click="
-                                    showingNavigationDropdown =
-                                        !showingNavigationDropdown
-                                "
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none"
-                            >
-                                <svg
-                                    class="h-6 w-6"
-                                    stroke="currentColor"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        :class="{
-                                            hidden: showingNavigationDropdown,
-                                            'inline-flex':
-                                                !showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M4 6h16M4 12h16M4 18h16"
-                                    />
-                                    <path
-                                        :class="{
-                                            hidden: !showingNavigationDropdown,
-                                            'inline-flex':
-                                                showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M6 18L18 6M6 6l12 12"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Responsive Navigation Menu -->
-                <div
-                    :class="{
-                        block: showingNavigationDropdown,
-                        hidden: !showingNavigationDropdown,
-                    }"
-                    class="sm:hidden"
+        <!-- Sidebar -->
+        <aside
+            :class="[
+                'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-slate-900 transition-transform duration-200 lg:translate-x-0',
+                sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+            ]"
+        >
+            <div class="flex h-16 items-center justify-between border-b border-slate-800 px-4">
+                <AppBrand />
+                <button
+                    type="button"
+                    class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+                    @click="closeSidebar"
                 >
-                    <div class="space-y-1 pb-3 pt-2">
-                        <ResponsiveNavLink
-                            :href="route('dashboard')"
-                            :active="route().current('dashboard')"
-                        >
-                            Dashboard
-                        </ResponsiveNavLink>
-                        <ResponsiveNavLink
-                            :href="route('employees.index')"
-                            :active="route().current('employees.*')"
-                        >
-                            1. Employees
-                        </ResponsiveNavLink>
-                        <ResponsiveNavLink
-                            :href="route('payrolls.index')"
-                            :active="route().current('payrolls.*')"
-                        >
-                            2. Payrolls
-                        </ResponsiveNavLink>
-                        <ResponsiveNavLink
-                            :href="route('hmrc.index')"
-                            :active="route().current('hmrc.*')"
-                        >
-                            3. HMRC
-                        </ResponsiveNavLink>
-                        <ResponsiveNavLink
-                            :href="route('payroll.dashboard')"
-                            :active="route().current('payroll.dashboard')"
-                        >
-                            Payroll Overview
-                        </ResponsiveNavLink>
-                    </div>
+                    <XMarkIcon class="h-5 w-5" />
+                </button>
+            </div>
 
-                    <!-- Responsive Settings Options -->
-                    <div
-                        class="border-t border-gray-200 pb-1 pt-4"
-                    >
-                        <div class="px-4">
-                            <div
-                                class="text-base font-medium text-gray-800"
-                            >
-                                {{ $page.props.auth.user.name }}
-                            </div>
-                            <div class="text-sm font-medium text-gray-500">
-                                {{ $page.props.auth.user.email }}
-                            </div>
-                        </div>
+            <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                <p class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Menu
+                </p>
+                <SidebarNavLink
+                    :href="route('dashboard')"
+                    :active="route().current('dashboard')"
+                    :icon="HomeIcon"
+                    description="Overview & quick start"
+                >
+                    Home
+                </SidebarNavLink>
 
-                        <div class="mt-3 space-y-1">
-                            <ResponsiveNavLink :href="route('profile.edit')">
-                                Profile
-                            </ResponsiveNavLink>
-                            <ResponsiveNavLink
-                                :href="route('logout')"
-                                method="post"
-                                as="button"
-                            >
-                                Log Out
-                            </ResponsiveNavLink>
-                        </div>
-                    </div>
-                </div>
+                <p class="mb-2 mt-6 px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Payroll workflow
+                </p>
+                <SidebarNavLink
+                    :href="route('employees.index')"
+                    :active="route().current('employees.*')"
+                    :step="1"
+                    description="Staff records & NINO"
+                >
+                    Employees
+                </SidebarNavLink>
+                <SidebarNavLink
+                    :href="route('payrolls.index')"
+                    :active="route().current('payrolls.*')"
+                    :step="2"
+                    description="Run pay & payslips"
+                >
+                    Payrolls
+                </SidebarNavLink>
+                <SidebarNavLink
+                    :href="route('hmrc.index')"
+                    :active="route().current('hmrc.*')"
+                    :step="3"
+                    description="FPS & EPS to HMRC"
+                >
+                    HMRC
+                </SidebarNavLink>
             </nav>
 
-            <!-- Page Heading -->
-            <header
-                class="bg-white shadow"
-                v-if="$slots.header"
-            >
-                <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                    <slot name="header" />
+            <div class="border-t border-slate-800 p-4">
+                <div class="rounded-lg bg-slate-800/60 p-3">
+                    <p class="text-xs font-medium text-slate-400">Signed in as</p>
+                    <p class="truncate text-sm font-semibold text-white">{{ $page.props.auth.user.name }}</p>
+                    <p class="truncate text-xs text-slate-500">{{ $page.props.auth.user.email }}</p>
+                    <div class="mt-3 flex gap-2">
+                        <Link
+                            :href="route('profile.edit')"
+                            class="flex-1 rounded-md bg-slate-700 px-2 py-1.5 text-center text-xs font-medium text-slate-200 hover:bg-slate-600"
+                        >
+                            Profile
+                        </Link>
+                        <Link
+                            :href="route('logout')"
+                            method="post"
+                            as="button"
+                            class="flex-1 rounded-md bg-slate-700 px-2 py-1.5 text-center text-xs font-medium text-slate-200 hover:bg-slate-600"
+                        >
+                            Log out
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main -->
+        <div class="lg:pl-64">
+            <!-- Top bar (mobile) -->
+            <header class="sticky top-0 z-30 flex h-14 items-center gap-4 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur lg:hidden">
+                <button
+                    type="button"
+                    class="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                    @click="sidebarOpen = true"
+                >
+                    <Bars3Icon class="h-5 w-5" />
+                </button>
+                <AppBrand compact theme="light" />
+                <div class="ml-auto">
+                    <Dropdown align="right" width="48">
+                        <template #trigger>
+                            <button
+                                type="button"
+                                class="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700"
+                            >
+                                {{ $page.props.auth.user.name?.charAt(0) }}
+                            </button>
+                        </template>
+                        <template #content>
+                            <DropdownLink :href="route('profile.edit')">Profile</DropdownLink>
+                            <DropdownLink :href="route('logout')" method="post" as="button">
+                                Log Out
+                            </DropdownLink>
+                        </template>
+                    </Dropdown>
                 </div>
             </header>
 
-            <!-- Page Content -->
-            <main>
+            <!-- Page header slot -->
+            <div v-if="$slots.header" class="border-b border-slate-200/80 bg-white">
+                <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+                    <slot name="header" />
+                </div>
+            </div>
+
+            <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <slot />
             </main>
         </div>

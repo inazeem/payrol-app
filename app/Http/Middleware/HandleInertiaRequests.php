@@ -19,6 +19,12 @@ class HandleInertiaRequests extends Middleware
      */
     public function version(Request $request): ?string
     {
+        $manifest = public_path('build/manifest.json');
+
+        if (is_readable($manifest)) {
+            return md5_file($manifest) ?: parent::version($request);
+        }
+
         return parent::version($request);
     }
 
@@ -34,6 +40,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'appName' => config('app.name'),
         ];
     }
 }

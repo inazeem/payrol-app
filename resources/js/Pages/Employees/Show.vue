@@ -1,213 +1,175 @@
+<script setup>
+import { ref, onMounted } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import PageHeader from '@/Components/PageHeader.vue';
+import WorkflowStepper from '@/Components/WorkflowStepper.vue';
+import HelpCard from '@/Components/HelpCard.vue';
+import PageSection from '@/Components/PageSection.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
+import LoadingSpinner from '@/Components/LoadingSpinner.vue';
+import EmptyState from '@/Components/EmptyState.vue';
+import { formatCurrency, formatDate, getInitials, csrfHeaders } from '@/utils/format';
+
+const props = defineProps({
+    employeeId: String,
+});
+
+const employee = ref(null);
+const loading = ref(true);
+
+const loadEmployee = async () => {
+    try {
+        loading.value = true;
+        const response = await fetch(`/api/employees/${props.employeeId}`, { headers: csrfHeaders() });
+        if (response.ok) {
+            const data = await response.json();
+            employee.value = data.data;
+        }
+    } catch (error) {
+        console.error('Error loading employee:', error);
+    } finally {
+        loading.value = false;
+    }
+};
+
+const formatEmploymentType = (type) => {
+    const types = { full_time: 'Full time', part_time: 'Part time', contract: 'Contract' };
+    return types[type] || type;
+};
+
+onMounted(() => {
+    loadEmployee();
+});
+</script>
+
 <template>
-    <Head title="Employee Details" />
+    <Head :title="employee ? `${employee.first_name} ${employee.last_name}` : 'Employee'" />
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                    Employee Details
-                </h2>
-                <div class="flex space-x-2">
-                    <Link :href="route('employees.edit', employeeId)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm font-medium">
-                        Edit Employee
+            <PageHeader
+                :title="employee ? (employee.full_name || `${employee.first_name} ${employee.last_name}`) : 'Employee details'"
+                :subtitle="employee ? `Employee #${employee.employee_number}` : ''"
+            >
+                <template #actions>
+                    <Link
+                        v-if="employee"
+                        :href="`${route('payrolls.create')}?employee_id=${employee.id}`"
+                        class="btn-secondary"
+                    >
+                        Run payroll
                     </Link>
-                    <Link :href="route('employees.index')" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-md text-sm font-medium">
-                        Back to Employees
+                    <Link v-if="employee" :href="route('employees.edit', employeeId)" class="btn-primary">
+                        Edit
                     </Link>
-                </div>
-            </div>
+                    <Link v-else :href="route('employees.index')" class="btn-secondary">Back</Link>
+                </template>
+            </PageHeader>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-                <div v-if="loading" class="text-center py-8">
-                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
-                    <p class="mt-2 text-sm text-gray-500">Loading employee details...</p>
-                </div>
-                
-                <div v-else-if="employee" class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                    <div class="p-6">
-                        <!-- Employee Header -->
-                        <div class="flex items-center mb-6">
-                            <div class="h-16 w-16 rounded-full bg-indigo-500 flex items-center justify-center">
-                                <span class="text-xl font-medium text-white">
-                                    {{ getInitials(employee.first_name, employee.last_name) }}
-                                </span>
-                            </div>
-                            <div class="ml-6">
-                                <h3 class="text-2xl font-bold text-gray-900">
-                                    {{ employee.full_name || `${employee.first_name} ${employee.last_name}` }}
-                                </h3>
-                                <p class="text-sm text-gray-500">{{ employee.title || '' }} • Employee #{{ employee.employee_number }}</p>
-                                <span :class="[
-                                    'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium mt-2',
-                                    employee.is_active 
-                                        ? 'bg-green-100 text-green-800' 
-                                        : 'bg-red-100 text-red-800'
-                                ]">
-                                    {{ employee.is_active ? 'Active' : 'Inactive' }}
-                                </span>
-                            </div>
+        <div class="mx-auto max-w-3xl space-y-6">
+            <WorkflowStepper :current-step="1" />
+
+            <LoadingSpinner v-if="loading" />
+
+            <template v-else-if="employee">
+                <div class="app-card flex items-center gap-4 p-5">
+                    <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-100 text-lg font-bold text-brand-700">
+                        {{ getInitials(employee.first_name, employee.last_name) }}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <StatusBadge :status="employee.is_active ? 'active' : 'inactive'" />
+                            <span class="text-sm text-slate-500">{{ employee.title }}</span>
                         </div>
-
-                        <!-- Employee Details Grid -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <!-- Personal Information -->
-                            <div>
-                                <h4 class="text-lg font-medium text-gray-900 mb-4">Personal Information</h4>
-                                <dl class="space-y-3">
-                                    <div>
-                                        <dt class="text-sm font-medium text-gray-500">Email</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.email }}</dd>
-                                    </div>
-                                    <div v-if="employee.phone">
-                                        <dt class="text-sm font-medium text-gray-500">Phone</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.phone }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-sm font-medium text-gray-500">Date of Birth</dt>
-                                        <dd class="text-sm text-gray-900">{{ formatDate(employee.date_of_birth) }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-sm font-medium text-gray-500">National Insurance Number</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.national_insurance_number }}</dd>
-                                    </div>
-                                    <div v-if="employee.address">
-                                        <dt class="text-sm font-medium text-gray-500">Address</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.address }}</dd>
-                                    </div>
-                                    <div v-if="employee.postcode">
-                                        <dt class="text-sm font-medium text-gray-500">Postcode</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.postcode }}</dd>
-                                    </div>
-                                </dl>
-                            </div>
-
-                            <!-- Employment Information -->
-                            <div>
-                                <h4 class="text-lg font-medium text-gray-900 mb-4">Employment Information</h4>
-                                <dl class="space-y-3">
-                                    <div>
-                                        <dt class="text-sm font-medium text-gray-500">Tax Code</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.tax_code }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-sm font-medium text-gray-500">Annual Salary</dt>
-                                        <dd class="text-sm text-gray-900">£{{ formatCurrency(employee.annual_salary) }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-sm font-medium text-gray-500">Employment Type</dt>
-                                        <dd class="text-sm text-gray-900">{{ formatEmploymentType(employee.employment_type) }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-sm font-medium text-gray-500">Start Date</dt>
-                                        <dd class="text-sm text-gray-900">{{ formatDate(employee.start_date) }}</dd>
-                                    </div>
-                                    <div v-if="employee.end_date">
-                                        <dt class="text-sm font-medium text-gray-500">End Date</dt>
-                                        <dd class="text-sm text-gray-900">{{ formatDate(employee.end_date) }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-sm font-medium text-gray-500">Pension</dt>
-                                        <dd class="text-sm text-gray-900">
-                                            {{ employee.pension_opted_out ? 'Opted Out' : `${employee.pension_contribution_percentage}% Contribution` }}
-                                        </dd>
-                                    </div>
-                                </dl>
-                            </div>
-
-                            <!-- Bank Details -->
-                            <div v-if="employee.bank_name || employee.bank_account_number || employee.bank_sort_code">
-                                <h4 class="text-lg font-medium text-gray-900 mb-4">Bank Details</h4>
-                                <dl class="space-y-3">
-                                    <div v-if="employee.bank_name">
-                                        <dt class="text-sm font-medium text-gray-500">Bank Name</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.bank_name }}</dd>
-                                    </div>
-                                    <div v-if="employee.bank_account_number">
-                                        <dt class="text-sm font-medium text-gray-500">Account Number</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.bank_account_number }}</dd>
-                                    </div>
-                                    <div v-if="employee.bank_sort_code">
-                                        <dt class="text-sm font-medium text-gray-500">Sort Code</dt>
-                                        <dd class="text-sm text-gray-900">{{ employee.bank_sort_code }}</dd>
-                                    </div>
-                                </dl>
-                            </div>
-                        </div>
+                        <p class="mt-1 text-sm text-slate-500">{{ employee.email }}</p>
                     </div>
                 </div>
 
-                <div v-else class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                    <div class="p-6 text-center">
-                        <p class="text-gray-500">Employee not found</p>
-                    </div>
-                </div>
+                <HelpCard title="Next step" variant="tip">
+                    When details are correct, go to <strong>Payrolls</strong> to calculate pay for this employee,
+                    then submit FPS to HMRC.
+                </HelpCard>
+
+                <PageSection title="Personal details">
+                    <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Date of birth</dt>
+                            <dd class="mt-1 text-sm font-medium text-slate-900">{{ formatDate(employee.date_of_birth) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">NINO</dt>
+                            <dd class="mt-1 font-mono text-sm font-medium text-slate-900">{{ employee.national_insurance_number }}</dd>
+                        </div>
+                        <div v-if="employee.phone">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Phone</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ employee.phone }}</dd>
+                        </div>
+                        <div v-if="employee.address" class="sm:col-span-2">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Address</dt>
+                            <dd class="mt-1 text-sm text-slate-900">
+                                {{ employee.address }}<span v-if="employee.postcode">, {{ employee.postcode }}</span>
+                            </dd>
+                        </div>
+                    </dl>
+                </PageSection>
+
+                <PageSection title="Employment & tax">
+                    <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Tax code</dt>
+                            <dd class="mt-1 font-mono text-sm font-medium text-slate-900">{{ employee.tax_code }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Annual salary</dt>
+                            <dd class="mt-1 text-sm font-medium text-slate-900">£{{ formatCurrency(employee.annual_salary) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Employment type</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ formatEmploymentType(employee.employment_type) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Start date</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ formatDate(employee.start_date) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Pension</dt>
+                            <dd class="mt-1 text-sm text-slate-900">
+                                {{ employee.pension_opted_out ? 'Opted out' : `${employee.pension_contribution_percentage}% employee contribution` }}
+                            </dd>
+                        </div>
+                    </dl>
+                </PageSection>
+
+                <PageSection
+                    v-if="employee.bank_name || employee.bank_account_number"
+                    title="Bank details"
+                >
+                    <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div v-if="employee.bank_name">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Bank</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ employee.bank_name }}</dd>
+                        </div>
+                        <div v-if="employee.bank_account_number">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Account</dt>
+                            <dd class="mt-1 font-mono text-sm text-slate-900">{{ employee.bank_account_number }}</dd>
+                        </div>
+                        <div v-if="employee.bank_sort_code">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Sort code</dt>
+                            <dd class="mt-1 font-mono text-sm text-slate-900">{{ employee.bank_sort_code }}</dd>
+                        </div>
+                    </dl>
+                </PageSection>
+            </template>
+
+            <div v-else class="app-card">
+                <EmptyState title="Employee not found" description="This record may have been removed.">
+                    <template #action>
+                        <Link :href="route('employees.index')" class="btn-primary">Back to employees</Link>
+                    </template>
+                </EmptyState>
             </div>
         </div>
     </AuthenticatedLayout>
 </template>
-
-<script setup>
-import { ref, onMounted } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
-
-const props = defineProps({
-    employeeId: String
-})
-
-const employee = ref(null)
-const loading = ref(true)
-
-const loadEmployee = async () => {
-    try {
-        loading.value = true
-        const response = await fetch(`/api/employees/${props.employeeId}`, {
-            headers: {
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-            }
-        })
-        
-        if (response.ok) {
-            const data = await response.json()
-            employee.value = data.data
-        }
-    } catch (error) {
-        console.error('Error loading employee:', error)
-    } finally {
-        loading.value = false
-    }
-}
-
-const getInitials = (firstName, lastName) => {
-    return (firstName?.charAt(0) || '') + (lastName?.charAt(0) || '')
-}
-
-const formatCurrency = (amount) => {
-    if (!amount) return '0'
-    return parseFloat(amount).toLocaleString('en-GB', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    })
-}
-
-const formatDate = (dateString) => {
-    if (!dateString) return ''
-    return new Date(dateString).toLocaleDateString('en-GB')
-}
-
-const formatEmploymentType = (type) => {
-    const types = {
-        'full_time': 'Full Time',
-        'part_time': 'Part Time',
-        'contract': 'Contract'
-    }
-    return types[type] || type
-}
-
-onMounted(() => {
-    loadEmployee()
-})
-</script> 

@@ -33,7 +33,7 @@ class RtiSubmissionService
         $this->employerReference = (string) config('services.hmrc.employer_reference', '123/AB12345');
         $this->accountsOfficeReference = (string) config('services.hmrc.accounts_office_reference', '123PA00012345');
         $this->vendorId = trim((string) config('services.hmrc.vendor_id', ''));
-        $this->productName = trim((string) config('services.hmrc.product_name', 'Payroll App'));
+        $this->productName = trim((string) config('services.hmrc.product_name', 'TaxSubmit Studio'));
         $this->productVersion = trim((string) config('services.hmrc.product_version', '1.0'));
         $this->senderId = trim((string) config('services.hmrc.sender_id', $this->vendorId));
         $this->senderPassword = (string) config('services.hmrc.sender_password', '');

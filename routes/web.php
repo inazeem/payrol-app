@@ -25,10 +25,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return Inertia::render('Dashboard');
     })->name('dashboard');
     
-    // Payroll Dashboard
-    Route::get('/payroll', function () {
-        return Inertia::render('Payroll/Dashboard');
-    })->name('payroll.dashboard');
+    // Legacy URL — redirects to main dashboard
+    Route::redirect('/payroll', '/dashboard')->name('payroll.dashboard');
     
     // Employee Routes - Views
     Route::get('/employees', function () {
