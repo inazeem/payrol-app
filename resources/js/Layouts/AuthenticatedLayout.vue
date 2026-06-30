@@ -40,28 +40,28 @@ const showingNavigationDropdown = ref(false);
                                     Dashboard
                                 </NavLink>
                                 <NavLink
-                                    :href="route('payroll.dashboard')"
-                                    :active="route().current('payroll.dashboard')"
-                                >
-                                    Payroll
-                                </NavLink>
-                                <NavLink
                                     :href="route('employees.index')"
                                     :active="route().current('employees.*')"
                                 >
-                                    Employees
+                                    1. Employees
                                 </NavLink>
                                 <NavLink
                                     :href="route('payrolls.index')"
                                     :active="route().current('payrolls.*')"
                                 >
-                                    Payrolls
+                                    2. Payrolls
                                 </NavLink>
                                 <NavLink
                                     :href="route('hmrc.index')"
                                     :active="route().current('hmrc.*')"
                                 >
-                                    HMRC
+                                    3. HMRC
+                                </NavLink>
+                                <NavLink
+                                    :href="route('payroll.dashboard')"
+                                    :active="route().current('payroll.dashboard')"
+                                >
+                                    Payroll Overview
                                 </NavLink>
                             </div>
                         </div>
@@ -171,28 +171,28 @@ const showingNavigationDropdown = ref(false);
                             Dashboard
                         </ResponsiveNavLink>
                         <ResponsiveNavLink
-                            :href="route('payroll.dashboard')"
-                            :active="route().current('payroll.dashboard')"
-                        >
-                            Payroll
-                        </ResponsiveNavLink>
-                        <ResponsiveNavLink
                             :href="route('employees.index')"
                             :active="route().current('employees.*')"
                         >
-                            Employees
+                            1. Employees
                         </ResponsiveNavLink>
                         <ResponsiveNavLink
                             :href="route('payrolls.index')"
                             :active="route().current('payrolls.*')"
                         >
-                            Payrolls
+                            2. Payrolls
                         </ResponsiveNavLink>
                         <ResponsiveNavLink
                             :href="route('hmrc.index')"
                             :active="route().current('hmrc.*')"
                         >
-                            HMRC
+                            3. HMRC
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            :href="route('payroll.dashboard')"
+                            :active="route().current('payroll.dashboard')"
+                        >
+                            Payroll Overview
                         </ResponsiveNavLink>
                     </div>
 

@@ -155,14 +155,120 @@ Route::prefix('api')->middleware(['web', 'auth', 'verified'])->group(function ()
 
 // HMRC API routes
 Route::prefix('api/hmrc')->group(function () {
-    Route::get('/auth-url', [HmrcController::class, 'getAuthUrl']);
-    Route::post('/callback', [HmrcController::class, 'handleCallback']);
+    Route::get('/submissions', [HmrcController::class, 'index']);
+    Route::get('/statistics', [HmrcController::class, 'statistics']);
     Route::post('/submit-fps', [HmrcController::class, 'submitFps']);
     Route::post('/submit-eps', [HmrcController::class, 'submitEps']);
-    Route::get('/submissions', [HmrcController::class, 'getSubmissions']);
+    Route::get('/submissions/{id}/download-xml', [HmrcController::class, 'downloadSubmissionXml']);
+    Route::get('/submissions/{id}/download-response', [HmrcController::class, 'downloadSubmissionResponse']);
     Route::get('/submissions/{id}/status', [HmrcController::class, 'checkStatus']);
-    Route::post('/submissions/{id}/retry', [HmrcController::class, 'retrySubmission']);
+    Route::post('/submissions/{id}/retry', [HmrcController::class, 'retry']);
     Route::get('/test-connection', [HmrcController::class, 'testConnection']);
+    
+    // OAuth routes for real API
+    Route::get('/auth-url', [HmrcController::class, 'getAuthUrl']);
+    Route::get('/callback', [HmrcController::class, 'handleCallback']);
+    Route::post('/clear-auth', [HmrcController::class, 'clearAuth']);
+    Route::post('/test-rti', [HmrcController::class, 'testRtiSubmission']);
+});
+
+// Test route for HMRC configuration (no auth required)
+Route::get('/test-hmrc-config', function () {
+    $baseUrl = rtrim((string) config('services.hmrc.base_url'), '/');
+    $submissionEndpoint = config('services.hmrc.submission_url');
+    $pollEndpoint = config('services.hmrc.poll_url');
+
+    if (empty($submissionEndpoint)) {
+        $submissionEndpoint = str_contains($baseUrl, 'transaction-engine.tax.service.gov.uk')
+            ? $baseUrl . '/submission'
+            : $baseUrl . '/transaction-engine/submission';
+    }
+
+    if (empty($pollEndpoint)) {
+        $pollEndpoint = str_contains($baseUrl, 'transaction-engine.tax.service.gov.uk')
+            ? $baseUrl . '/poll'
+            : $baseUrl . '/transaction-engine/poll';
+    }
+
+    return response()->json([
+        'sandbox_mode' => config('services.hmrc.sandbox_mode'),
+        'base_url' => $baseUrl,
+        'submission_method' => 'RTI XML',
+        'authorization_status' => [
+            'required' => false, // RTI doesn't use OAuth
+            'authorized' => true, // RTI uses XML with IRMark
+            'base_url' => $baseUrl,
+            'submission_url' => $submissionEndpoint,
+            'poll_url' => $pollEndpoint,
+            'message' => config('services.hmrc.sandbox_mode') 
+                ? 'Demo mode - RTI XML simulation' 
+                : 'RTI XML submissions to Government Gateway'
+        ],
+        'endpoints' => [
+            'submission' => $submissionEndpoint,
+            'polling' => $pollEndpoint
+        ]
+    ]);
+});
+
+// Simple RTI test route (no auth required)
+Route::post('/test-rti-simple', function () {
+    try {
+        return response()->json([
+            'message' => 'Basic route works',
+            'timestamp' => now()->toISOString(),
+            'config_test' => config('services.hmrc.base_url')
+        ]);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'error' => 'Basic test failed',
+            'message' => $e->getMessage(),
+            'trace' => $e->getTraceAsString()
+        ], 500);
+    }
+});
+
+// RTI Service test route
+Route::post('/test-rti-service', function () {
+    try {
+        $rtiService = new \App\Services\RtiSubmissionService();
+        
+        // Sample employee data for testing
+        $employees = [
+            [
+                'first_name' => 'John',
+                'last_name' => 'Doe',
+                'national_insurance_number' => 'AB123456C',
+                'employee_number' => 'EMP001',
+                'tax_code' => '1257L',
+                'gross_pay' => 3000.00,
+                'tax_deducted' => 400.00,
+                'employee_ni' => 240.00,
+                'employer_ni' => 276.00
+            ]
+        ];
+        
+        $payDate = now()->format('Y-m-d');
+        
+        // Submit FPS using RTI service
+        $result = $rtiService->submitFps($employees, $payDate);
+        
+        return response()->json([
+            'message' => 'RTI test submission completed',
+            'result' => $result,
+            'xml_generated' => true,
+            'irmark_added' => true,
+            'submission_method' => 'RTI XML to Government Gateway'
+        ]);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'error' => 'RTI submission failed',
+            'message' => $e->getMessage(),
+            'trace' => $e->getTraceAsString()
+        ], 500);
+    }
 });
 
 require __DIR__.'/auth.php';

@@ -66,6 +66,10 @@ A comprehensive Laravel-based payroll system designed for UK businesses, featuri
 
 ## Usage
 
+### Operational Guide
+
+- End-to-end monthly process: [PAYROLL_JOURNEY.md](PAYROLL_JOURNEY.md)
+
 ### Quick Start - Test Payroll Calculation
 
 Visit the test endpoint to see the system in action:
